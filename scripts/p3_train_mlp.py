@@ -34,19 +34,13 @@ class ActionMLP(nn.Module):
         return self.network(x)
 
 
-def main():
+def train_mlp(X_train, y_train, X_val, y_val, model_path, num_classes=3, class_weights=None):
     torch.manual_seed(42)
 
     device = torch.device(
         "cuda" if torch.cuda.is_available() else "cpu"
     )
     print("Device:", device)
-
-    # Load dataset
-    X_train = np.load(DATA_DIR / "X_train.npy")
-    y_train = np.load(DATA_DIR / "y_train.npy")
-    X_val = np.load(DATA_DIR / "X_val.npy")
-    y_val = np.load(DATA_DIR / "y_val.npy")
 
     train_dataset = TensorDataset(
         torch.tensor(X_train, dtype=torch.float32),
@@ -65,15 +59,22 @@ def main():
     )
 
     # Create MLP model
-    model = ActionMLP(num_classes=3).to(device)
+    model = ActionMLP(num_classes=num_classes).to(device)
 
     criterion = nn.CrossEntropyLoss()
+    training_criterion = criterion
+    if class_weights is not None:
+        weights = torch.as_tensor(class_weights, dtype=torch.float32, device=device)
+        training_criterion = nn.CrossEntropyLoss(weight=weights)
     optimizer = torch.optim.Adam(
         model.parameters(),
         lr=LEARNING_RATE
     )
 
     best_val_acc = -1.0
+    history = []
+    model_path = Path(model_path)
+    model_path.parent.mkdir(parents=True, exist_ok=True)
 
     for epoch in range(EPOCHS):
 
@@ -88,7 +89,7 @@ def main():
             optimizer.zero_grad()
 
             logits = model(X)
-            loss = criterion(logits, y)
+            loss = training_criterion(logits, y)
 
             loss.backward()
             optimizer.step()
@@ -120,6 +121,13 @@ def main():
 
         train_acc = train_correct / len(train_dataset)
         val_acc = val_correct / len(val_dataset)
+        history.append({
+            "epoch": epoch + 1,
+            "train_loss": train_loss,
+            "train_accuracy": train_acc,
+            "validation_loss": val_loss,
+            "validation_accuracy": val_acc,
+        })
 
         print(
             f"Epoch {epoch + 1:02d}/{EPOCHS} | "
@@ -134,11 +142,22 @@ def main():
 
             torch.save(
                 model.state_dict(),
-                MODEL_DIR / "best_mlp.pth"
+                model_path
             )
 
     print("\nTraining completed.")
     print(f"Best validation accuracy: {best_val_acc:.3f}")
+    return history
+
+
+def main():
+    train_mlp(
+        np.load(DATA_DIR / "X_train.npy"),
+        np.load(DATA_DIR / "y_train.npy"),
+        np.load(DATA_DIR / "X_val.npy"),
+        np.load(DATA_DIR / "y_val.npy"),
+        MODEL_DIR / "best_mlp.pth",
+    )
 
 
 if __name__ == "__main__":

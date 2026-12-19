@@ -1,0 +1,13 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.8.0+cpu; sys_platform != "darwin"
+torch==2.8.0; sys_platform == "darwin"
+numpy==1.26.4
+pandas==2.3.3
+matplotlib==3.10.9
+opencv-contrib-python==4.11.0.86
+mediapipe==0.10.21
+protobuf==4.25.3
+pytubefix==11.2.2
+tqdm==4.67.1
+scipy==1.15.3
+viser==1.1.1

@@ -7,7 +7,6 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
-from utils.viser_test import PoseViser
 
 RAW_KEYPOINTS_DIR = os.path.join(ROOT, "data", "raw_keypoints")
 OUT_DIR = os.path.join(ROOT, "data", "processed")
@@ -143,6 +142,8 @@ def main():
     print("\nDone processing all keypoint files.")
 
     # IF you want to visualize the output
+    from utils.viser_test import PoseViser
+
     vis = PoseViser(fps=60)
     raw = np.load(f"./data/processed/{base}_target.npy")
     print(raw.shape)

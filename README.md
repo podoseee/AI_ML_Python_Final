@@ -1,29 +1,35 @@
-# 인공지능과 머신러닝 기말 프로젝트
+# 3D 관절 좌표로 댄스 기본 동작 분류
 
-댄스 영상에서 관절의 3D 좌표를 추출하고, 바닥 높이를 보정하기 전과 후의 움직임을 비교하는 프로젝트입니다.
+스마트폰 영상에서 추출한 MediaPipe 3D 관절 좌표로 양팔 들기, 사이드 스텝, 니 리프트를 분류합니다. 직접 촬영한 18개 영상 중 12개는 학습, 3개는 검증, 3개는 별도 테스트에 사용했습니다.
 
-## 환경 설정과 실행
+## 설치
 
-터미널에서 이 저장소의 최상위 폴더로 이동한 뒤, 아래 명령을 순서대로 실행하세요. 첫 번째 명령은 `environment.yml`에 따라 Python 3.10과 필요한 패키지를 설치합니다. 두 번째 명령은 설치한 환경을 활성화합니다.
-
-```sh
-conda env create -f environment.yml
-conda activate ai_ml_final
-python scripts/p1_create_raw_keypoints.py
-python scripts/p1_2_post_processing.py
-```
-
-1. **3D 관절 좌표 추출.** `p1_create_raw_keypoints.py`는 선정한 영상 5개를 내려받습니다. MediaPipe BlazePose로 포즈를 감지한 프레임마다 관절 33개의 좌표를 추출해 `data/raw_keypoints/`에 `.npz` 파일로 저장합니다.
-2. **바닥 높이 보정.** `p1_2_post_processing.py`는 프레임마다 두 발끝 중 더 낮은 쪽을 기준으로 관절의 높이를 보정합니다. 영상별로 원본 NumPy 배열(`_raw.npy`), 보정된 배열(`_target.npy`), Unity에서 사용할 CSV(`_target.csv`)를 `data/processed/`에 저장합니다. 저장이 끝나면 브라우저에서 `http://localhost:4242`를 열어 Viser 미리보기를 볼 수 있습니다. 재생을 끝내려면 터미널에서 `Ctrl+C`를 누르세요.
-
-## 선택 사항 · 스무딩과 전후 비교
-
-30 FPS로 추출한 영상에 추가 스무딩을 적용하고, 보정 전후 비교 그래프와 지표를 만들려면 아래 명령을 실행하세요.
+Python 3.10 환경에서 저장소 루트로 이동한 뒤 실행합니다. Windows CPU 환경에서 PyTorch 2.8.0으로 실험했습니다. [PyTorch 버전별 설치 안내](https://pytorch.org/get-started/previous-versions/#v280)
 
 ```sh
-python scripts/p1_3_analyze_and_smooth.py --fps 30
+python -m pip install -r requirements.txt
 ```
 
-비교 그래프와 지표는 `results/`에, 스무딩한 움직임 데이터는 `data/processed/`에 저장됩니다.
+## 학습과 평가 재현
 
-이 저장소에는 소스 코드와 실행 환경 설정이 들어 있습니다. 원본 영상과 추출·처리 결과는 스크립트를 실행하면 내 컴퓨터에 생성됩니다.
+`data/raw_keypoints/<동작>/`의 학습·검증용 NPZ와 `data/test_keypoints/<동작>/`의 별도 테스트 NPZ에서 시작합니다.
+
+```sh
+python scripts/run_action_experiments.py
+```
+
+스크립트는 원본 영상 단위로 학습·검증을 고정하고, 30프레임 구간을 15프레임 간격으로 만듭니다. 원본 좌표 기준선, 바닥 높이 보정, 클래스 손실 가중치를 비교합니다. 바닥 보정은 실험 중에 기존 `p1_2_post_processing.py`의 함수를 적용합니다. 검증 결과로 최종 모델을 고른 후에 테스트를 실행합니다.
+
+최종 가중치와 전처리 설정은 `checkpoints/final_mlp.pth`와 `checkpoints/final_mlp.json`에 저장합니다. 영상별 예측과 분할 목록은 `results/experiment_results.json`, 비교표는 `results/validation_summary.csv`, 혼동 행렬은 `results/confusion_matrix.png`에서 확인할 수 있습니다.
+
+## 데모 실행
+
+```sh
+python scripts/p4_predict.py data/test_keypoints/side_step/17.npz --model checkpoints/final_mlp.pth --no-view
+```
+
+이 명령은 영상 전체의 예측과 클래스별 평균 확률을 표시합니다. `--no-view`를 빼면 Viser에서 스켈레톤과 예측 라벨을 확인할 수 있습니다. 제출용 데모 MP4는 테스트 영상 16~18번 위에 실제 동작과 영상별 예측을 표시해 만들었습니다. 원본 영상과 데모 영상은 별도로 관리합니다.
+
+## 결과
+
+세 실험 모두 검증 영상 3/3개와 검증 구간 12/13개를 맞혔습니다. 동점에서 추가 보정과 손실 가중치가 없는 원본 좌표 MLP를 선택했습니다. 별도 테스트는 영상 2/3개(66.7%), 구간 13/18개(72.2%)를 맞혔습니다. 17번 사이드 스텝은 니 리프트로 분류됐으며, 해당 영상의 다섯 구간 중 한 구간에서 사이드 스텝을 맞혔습니다.

@@ -1,0 +1,4 @@
+experiment,coordinates,class_weights,best_epoch,validation_videos_correct,validation_videos,validation_windows_correct,validation_windows
+baseline_raw,raw,False,9,3,3,12,13
+ground_correction,ground,False,9,3,3,12,13
+balanced_loss,raw,True,14,3,3,12,13
